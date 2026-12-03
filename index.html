@@ -3,132 +3,582 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f4f7fb">
   <title>Touch-to-Text</title>
   <style>
     :root {
-      --bg: #f4f7fb;
-      --card: #ffffff;
-      --line: #dbe3ee;
-      --text: #182230;
-      --muted: #5d6b82;
+      --bg: #f3f6fb;
+      --bg-accent: #eaf1ff;
+      --card: rgba(255,255,255,0.92);
+      --card-solid: #ffffff;
+      --line: #dbe4f0;
+      --line-soft: #e8eef6;
+      --text: #172033;
+      --muted: #64748b;
       --primary: #2563eb;
       --primary-dark: #1d4ed8;
+      --primary-soft: #eff6ff;
       --danger: #dc2626;
+      --danger-soft: #fef2f2;
       --ok: #059669;
-      --warn-bg: #fff7ed;
-      --warn-line: #fdba74;
-      --radius: 14px;
-      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      --shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 32px rgba(15,23,42,.06);
+      --radius: 20px;
+      --radius-sm: 12px;
+      --transition: .18s ease;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(37,99,235,.10), transparent 60%),
+        radial-gradient(900px 400px at 100% 0%, rgba(99,102,241,.08), transparent 55%),
+        linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+    }
     button, input, select, textarea { font: inherit; }
-    .page { max-width: 1100px; margin: 0 auto; padding: 20px; }
-    .header { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; }
-    h1 { margin: 0; font-size: 1.7rem; line-height: 1.2; }
-    .subtitle { margin: 6px 0 0; color: var(--muted); max-width: 720px; }
-    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; background: #eef4ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 999px; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
-    .notice { background: var(--warn-bg); border: 1px solid var(--warn-line); color: #9a3412; padding: 12px 14px; border-radius: 12px; font-size: 0.92rem; margin-bottom: 16px; }
-    .notice strong { color: #7c2d12; }
-    .grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
-    .card h2 { margin: 0 0 10px; font-size: 1rem; }
-    .muted { color: var(--muted); font-size: 0.92rem; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .row-between { justify-content: space-between; }
-    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
-    .control { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 0.9rem; }
-    .control label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-    .control input[type="checkbox"] { width: 16px; height: 16px; }
-    .control select, .control input[type="range"] { width: 100%; margin-top: 8px; }
-    .canvas-wrap { position: relative; border: 2px dashed #cbd5e1; border-radius: 12px; background: #fff; overflow: hidden; touch-action: none; }
-    canvas { display: block; width: 100%; height: 320px; cursor: crosshair; touch-action: none; }
-    .canvas-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: #64748b; pointer-events: none; font-size: 0.95rem; }
+    button { -webkit-tap-highlight-color: transparent; }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 40px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+    .logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: linear-gradient(135deg, var(--primary), #4f46e5);
+      box-shadow: 0 10px 24px rgba(37,99,235,.28);
+      flex: 0 0 auto;
+    }
+    .logo svg { width: 28px; height: 28px; }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+    .tagline {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+    .header-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.75);
+      border: 1px solid rgba(219,228,240,.9);
+      color: #334155;
+      font-size: 0.85rem;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+    .header-chip::before {
+      content: "";
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34,197,94,.12);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(219,228,240,.9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      backdrop-filter: blur(10px);
+    }
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .step {
+      width: 28px; height: 28px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      flex: 0 0 auto;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1.1rem;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .small { font-size: 0.84rem; color: var(--muted); line-height: 1.5; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .control {
+      background: linear-gradient(180deg, #fbfdff, #f7faff);
+      border: 1px solid var(--line-soft);
+      border-radius: 14px;
+      padding: 14px;
+      min-width: 0;
+    }
+    .control label, .control .label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #334155;
+    }
+    .control label[for="langSelect"], .control label[for="thickness"] { margin-bottom: 10px; }
+    .control .hint {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+    select, input[type="text"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    select:focus, input[type="text"]:focus, textarea:focus {
+      outline: none;
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 4px rgba(59,130,246,.12);
+    }
+    input[type="checkbox"] {
+      width: 18px; height: 18px;
+      accent-color: var(--primary);
+      margin: 0;
+      flex: 0 0 auto;
+    }
+    input[type="range"] {
+      width: 100%;
+      margin: 2px 0 0;
+      accent-color: var(--primary);
+    }
+    .range-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #334155;
+    }
+    .range-val {
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid #d7e1ee;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+    }
+    .canvas-wrap::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0), rgba(248,250,252,.55));
+      pointer-events: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: clamp(280px, 38vw, 360px);
+      cursor: crosshair;
+      touch-action: none;
+      background: #fff;
+    }
+    .canvas-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #6b7f96;
+      font-size: 0.98rem;
+      line-height: 1.5;
+      pointer-events: none;
+    }
+    .canvas-hint span {
+      max-width: 320px;
+      padding: 12px 16px;
+      background: rgba(255,255,255,.72);
+      border: 1px dashed #cfdbe8;
+      border-radius: 12px;
+      backdrop-filter: blur(2px);
+    }
     .canvas-hint.hidden { display: none; }
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-    button, .btn { border: 1px solid transparent; border-radius: 10px; padding: 10px 14px; font-weight: 600; cursor: pointer; transition: 0.15s ease; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .primary { background: var(--primary); color: #fff; }
-    .primary:hover:not(:disabled) { background: var(--primary-dark); }
-    .secondary { background: #fff; color: var(--text); border-color: var(--line); }
-    .secondary:hover:not(:disabled) { background: #f8fafc; }
-    .danger { background: #fff; color: var(--danger); border-color: #fecaca; }
-    .danger:hover:not(:disabled) { background: #fef2f2; }
-    .status { margin-top: 10px; font-size: 0.9rem; color: var(--muted); min-height: 1.4em; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      line-height: 1;
+      min-height: 44px;
+      cursor: pointer;
+      transition: transform var(--transition), background var(--transition), border-color var(--transition), box-shadow var(--transition), opacity var(--transition);
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 4px rgba(59,130,246,.16);
+    }
+    .primary {
+      background: linear-gradient(180deg, #3b82f6, var(--primary));
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(37,99,235,.24);
+    }
+    .primary:hover:not(:disabled) { background: linear-gradient(180deg, #2563eb, var(--primary-dark)); }
+    .secondary {
+      background: #fff;
+      color: #243247;
+      border-color: var(--line);
+    }
+    .secondary:hover:not(:disabled) { background: #f8fafc; border-color: #cfdbe8; }
+    .danger {
+      background: #fff;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .danger:hover:not(:disabled) { background: var(--danger-soft); border-color: #fca5a5; }
+
+    .status {
+      margin-top: 12px;
+      min-height: 1.4em;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
     .status.ok { color: var(--ok); }
     .status.err { color: var(--danger); }
-    textarea { width: 100%; min-height: 140px; resize: vertical; padding: 12px; border-radius: 10px; border: 1px solid var(--line); line-height: 1.5; }
-    textarea:focus, input[type="text"]:focus, select:focus { outline: 2px solid #bfdbfe; border-color: #93c5fd; }
-    .meta { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; font-size: 0.85rem; color: var(--muted); }
-    .meta span { background: #f8fafc; border: 1px solid var(--line); padding: 4px 8px; border-radius: 999px; }
-    .dict-form { display: flex; gap: 8px; margin: 10px 0; }
-    .dict-form input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); }
-    .dict-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-height: 32px; }
-    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: #eff6ff; color: #1e40af; border-radius: 999px; font-size: 0.85rem; }
-    .chip button { padding: 0; width: 20px; height: 20px; border-radius: 50%; background: transparent; color: #1e40af; border: none; font-size: 1rem; line-height: 1; }
-    .chip button:hover { background: #dbeafe; }
-    .small { font-size: 0.82rem; color: var(--muted); line-height: 1.45; }
-    .list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; }
-    .list li { margin: 4px 0; }
-    .footer { margin-top: 16px; font-size: 0.82rem; color: var(--muted); text-align: center; }
-    .consent { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
-    .consent.show { display: flex; }
-    .consent-card { width: min(560px, 100%); background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); }
-    .consent-card h2 { margin: 0 0 10px; font-size: 1.2rem; }
-    .consent-card p, .consent-card li { color: #334155; font-size: 0.94rem; line-height: 1.5; }
-    .consent-card ul { padding-left: 18px; }
-    .mic-btn.listening { background: #dc2626; color: #fff; border-color: #dc2626; }
-    .mic-btn.listening:hover:not(:disabled) { background: #b91c1c; }
-    .mic-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
-    .mic-overlay.show { display: flex; }
-    .mic-card { width: min(420px, 100%); background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); text-align: center; }
-    .mic-icon { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 2rem; position: relative; }
-    .mic-icon::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid #fca5a5; animation: micPulse 1.4s ease-out infinite; }
-    @keyframes micPulse { 0% { transform: scale(0.95); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
-    .mic-card h2 { margin: 0 0 6px; font-size: 1.25rem; }
-    .mic-card p { margin: 0; color: var(--muted); font-size: 0.94rem; }
-    .mic-live { margin-top: 14px; min-height: 48px; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-size: 0.95rem; text-align: left; white-space: pre-wrap; }
-    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } canvas { height: 280px; } }
+
+    .output-wrap { margin-top: 2px; }
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      resize: vertical;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #fbfdff;
+      color: var(--text);
+      line-height: 1.6;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+    }
+    textarea::placeholder { color: #8a98aa; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0 2px;
+    }
+    .meta span {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 1px solid var(--line-soft);
+      color: #526277;
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #dbe4f0, transparent);
+      margin: 20px 0;
+    }
+    .dict-form {
+      display: flex;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .dict-form input { flex: 1; min-width: 0; }
+    .dict-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 38px;
+      margin-top: 12px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px 7px 12px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #dbeafe;
+      font-size: 0.84rem;
+      font-weight: 500;
+      max-width: 100%;
+    }
+    .chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .chip button {
+      min-height: 24px;
+      width: 24px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: rgba(255,255,255,.7);
+      color: #2563eb;
+      font-size: 1rem;
+      line-height: 1;
+      box-shadow: none;
+    }
+    .chip button:hover:not(:disabled) { background: #dbeafe; transform: none; }
+    .suggestion { min-height: 1.2em; }
+    .suggestion .secondary { margin-left: 4px; }
+
+    .footer {
+      margin-top: 20px;
+      padding: 0 4px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #73849b;
+    }
+
+    /* Overlays */
+    .consent, .mic-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, .4);
+      backdrop-filter: blur(6px);
+    }
+    .consent { z-index: 50; }
+    .mic-overlay { z-index: 60; }
+    .consent.show, .mic-overlay.show { display: flex; }
+    .consent-card, .mic-card {
+      width: min(560px, 100%);
+      background: rgba(255,255,255,.96);
+      border: 1px solid rgba(219,228,240,.9);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(15,23,42,.18);
+    }
+    .consent-card h2, .mic-card h2 {
+      margin: 0 0 10px;
+      font-size: 1.4rem;
+      letter-spacing: -0.02em;
+    }
+    .consent-card p, .consent-card li, .mic-card p {
+      color: #475569;
+      font-size: 0.95rem;
+      line-height: 1.65;
+    }
+    .consent-card ul { margin: 12px 0 0; padding-left: 20px; }
+    .consent-card li + li { margin-top: 6px; }
+
+    .mic-card { width: min(440px, 100%); text-align: center; }
+    .mic-icon {
+      width: 76px; height: 76px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      background: linear-gradient(180deg, #fee2e2, #fecaca);
+      color: #dc2626;
+      position: relative;
+    }
+    .mic-icon::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 3px solid rgba(248,113,113,.45);
+      animation: micPulse 1.4s ease-out infinite;
+    }
+    @keyframes micPulse {
+      0% { transform: scale(.92); opacity: .9; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+    .mic-live {
+      margin-top: 16px;
+      min-height: 64px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      color: var(--text);
+      font-size: 0.95rem;
+      line-height: 1.5;
+      text-align: left;
+      white-space: pre-wrap;
+    }
+    .mic-btn.listening {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+      box-shadow: 0 8px 20px rgba(220,38,38,.22);
+    }
+    .mic-btn.listening:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
+
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+      canvas { height: clamp(280px, 52vw, 380px); }
+    }
+    @media (max-width: 720px) {
+      .page { width: min(100% - 24px, 1180px); padding: 20px 0 32px; }
+      .header { margin-bottom: 20px; }
+      .header-chip { display: none; }
+      .card { padding: 18px; border-radius: 18px; }
+      .controls { grid-template-columns: 1fr; }
+      .control { padding: 14px; }
+      canvas { height: 300px; }
+      .toolbar { gap: 8px; }
+      .toolbar button { flex: 1 1 calc(50% - 8px); }
+      .toolbar .primary { flex-basis: 100%; }
+      #clearTextBtn { flex-basis: 100%; }
+      .dict-form { flex-direction: column; }
+      .dict-form button { width: 100%; }
+      .consent-card, .mic-card { padding: 22px; border-radius: 20px; }
+    }
+    @media (max-width: 420px) {
+      .page { width: min(100% - 20px, 1180px); padding-top: 16px; }
+      .logo { width: 46px; height: 46px; border-radius: 14px; }
+      .logo svg { width: 24px; height: 24px; }
+      h1 { font-size: 1.9rem; }
+      .card { padding: 16px; }
+      .card-header { margin-bottom: 16px; }
+      h2 { font-size: 1.02rem; }
+      canvas { height: 260px; }
+      .toolbar button { flex-basis: 100%; }
+      textarea { min-height: 160px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
   <div class="page">
     <header class="header">
-      <div>
-        <h1>Touch-to-Text</h1>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Touch-to-Text</h1>
+          <p class="tagline">Escribe, dicta y convierte texto en cualquier dispositivo.</p>
+        </div>
       </div>
+      <div class="header-chip">Listo para usar</div>
     </header>
 
     <div class="grid">
       <section class="card">
-        <div class="row row-between" style="margin-bottom:10px;">
-          <h2>1. Escribe en el lienzo</h2>
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step">1</span>
+            <h2>Escribe en el lienzo</h2>
+          </div>
           <div class="muted" id="strokeMeta">0 trazos</div>
         </div>
 
         <div class="controls">
           <div class="control">
-            <label for="langSelect"><strong>Idioma OCR</strong></label>
+            <label for="langSelect">Idioma OCR</label>
             <select id="langSelect" aria-label="Idioma de reconocimiento">
               <option value="spa">Español (spa)</option>
               <option value="eng">Inglés (eng)</option>
             </select>
           </div>
           <div class="control">
-            <label><input type="checkbox" id="smoothToggle" checked> Suavizado básico de trazo</label>
-            <div class="small">Reduce ruido leve promediando puntos. No es un filtro clínico.</div>
-          </div>
+            <label><input type="checkbox" id="smoothToggle" checked> Suavizado básico</label>
+            <div class="hint">Reduce ruido leve al trazar.</div>
           </div>
           <div class="control">
-            <label for="thickness"><strong>Grosor del trazo</strong>: <span id="thicknessVal">6</span>px</label>
+            <div class="range-row">
+              <label for="thickness" style="margin:0;">Grosor</label>
+              <span class="range-val"><span id="thicknessVal">6</span> px</span>
+            </div>
             <input type="range" id="thickness" min="3" max="12" value="6">
           </div>
         </div>
 
         <div class="canvas-wrap" id="canvasWrap">
           <canvas id="canvas" width="1000" height="500" aria-label="Lienzo de escritura"></canvas>
-          <div class="canvas-hint" id="canvasHint">Escribe aquí con dedo, mouse o lápiz. Usa letra de molde clara para mejores resultados.</div>
+          <div class="canvas-hint" id="canvasHint"><span>Escribe aquí con dedo, mouse o lápiz.</span></div>
         </div>
 
         <div class="toolbar">
@@ -136,18 +586,25 @@
           <button class="secondary" id="undoBtn">Deshacer trazo</button>
           <button class="danger" id="clearBtn">Limpiar</button>
         </div>
-        <div class="status" id="status">Listo. Escribe y pulsa “Convertir a texto”.</div>
+        <div class="status" id="status">Listo. Escribe y pulsa "Convertir a texto".</div>
       </section>
 
       <aside class="card">
-        <h2>2. Texto reconocido</h2>
-        <p class="muted" style="margin-top:0;">Puedes editar el resultado antes de copiarlo o leerlo en voz alta.</p>
-        <textarea id="output" placeholder="El texto reconocido aparecerá aquí..." aria-label="Texto reconocido"></textarea>
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step">2</span>
+            <h2>Texto reconocido</h2>
+          </div>
+        </div>
+        <p class="muted" style="margin:0 0 14px;">Puedes editar el resultado antes de copiarlo o leerlo en voz alta.</p>
+        <div class="output-wrap">
+          <textarea id="output" placeholder="El texto reconocido aparecerá aquí..." aria-label="Texto reconocido"></textarea>
+        </div>
         <div class="meta">
           <span id="latencyMeta">Latencia: —</span>
           <span id="confidenceMeta">Confianza OCR: —</span>
         </div>
-        <div class="toolbar" style="margin-top:0;">
+        <div class="toolbar" style="margin-top:10px;">
           <button class="secondary mic-btn" id="micBtn" aria-label="Dictar por voz">🎤 Dictar</button>
           <button class="secondary" id="copyBtn">Copiar</button>
           <button class="secondary" id="speakBtn">Leer en voz alta</button>
@@ -155,15 +612,18 @@
         </div>
         <div class="status" id="assistStatus"></div>
 
-        <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;">
+        <div class="divider"></div>
 
-        <h2>3. Diccionario local simple</h2>
-        <p class="small">Guarda palabras que usas seguido en este navegador.</p>
+        <div class="card-title" style="margin-bottom:8px;">
+          <span class="step">3</span>
+          <h2>Diccionario local</h2>
+        </div>
+        <p class="small" style="margin:0;">Guarda palabras que usas seguido en este navegador.</p>
         <div class="dict-form">
-          <input type="text" id="dictInput" placeholder="Agregar palabra (ej: electrocardiograma)" aria-label="Nueva palabra de diccionario">
+          <input type="text" id="dictInput" placeholder="Agregar palabra" aria-label="Nueva palabra de diccionario">
           <button class="secondary" id="addDictBtn">Agregar</button>
         </div>
-        <div class="small" id="suggestion"></div>
+        <div class="small suggestion" id="suggestion"></div>
         <div class="dict-list" id="dictList"></div>
         <div class="toolbar">
           <button class="danger" id="clearDictBtn">Vaciar diccionario</button>
@@ -171,7 +631,7 @@
       </aside>
     </div>
 
-    <div class="footer">Touch-to-Text MVP · Prototipo de demostración · No usar como sistema de producción ni para datos sensibles.</div>
+    <div class="footer">Touch-to-Text · Prototipo de demostración</div>
   </div>
 
   <div class="consent show" id="consentModal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
@@ -183,7 +643,7 @@
         <li>Funciona mejor con letra de molde clara.</li>
         <li>El diccionario se guarda localmente en este navegador. No uses datos sensibles en este prototipo.</li>
       </ul>
-      <div class="toolbar">
+      <div class="toolbar" style="margin-top:20px;">
         <button class="primary" id="acceptConsentBtn">Entendido, iniciar demo</button>
       </div>
     </div>
@@ -195,7 +655,7 @@
       <h2 id="micTitle">Escuchando...</h2>
       <p id="micHint">Habla ahora. Lo que digas se agregará al texto.</p>
       <div class="mic-live" id="micLiveText">&nbsp;</div>
-      <div class="toolbar" style="justify-content:center;margin-top:14px;">
+      <div class="toolbar" style="justify-content:center;margin-top:18px;">
         <button class="danger" id="micStopBtn" type="button">Detener</button>
       </div>
     </div>
@@ -411,7 +871,7 @@
         strokes = [];
         currentStroke = null;
         redraw();
-        setStatus('Lienzo limpio. Los trazos del estado de la app fueron descartados.', '');
+        setStatus('Lienzo limpio.', '');
       });
       clearTextBtn.addEventListener('click', () => { output.value = ''; setAssistStatus('Texto borrado.'); });
 
@@ -541,11 +1001,12 @@
           if (sug) {
             suggestionEl.innerHTML = '';
             const span = document.createElement('span');
-            span.textContent = 'Sugerencia del diccionario: "' + sug.from + '" → "' + sug.to + '" ';
+            span.textContent = 'Sugerencia: "' + sug.from + '" → "' + sug.to + '" ';
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'secondary';
-            btn.style.padding = '2px 8px';
+            btn.style.padding = '4px 10px';
+            btn.style.minHeight = '32px';
             btn.style.fontSize = '0.8rem';
             btn.textContent = 'Aplicar';
             btn.addEventListener('click', () => {
@@ -740,5 +1201,3 @@
   </script>
 </body>
 </html>
-
-
