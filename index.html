@@ -1,411 +1,641 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prototipo Touch-to-Text</title>
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        #inkCanvas {
-            touch-action: none;
-            cursor: crosshair;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Touch-to-Text | Prototipo MVP</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --line: #dbe3ee;
+      --text: #182230;
+      --muted: #5d6b82;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --danger: #dc2626;
+      --ok: #059669;
+      --warn-bg: #fff7ed;
+      --warn-line: #fdba74;
+      --radius: 14px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    button, input, select, textarea { font: inherit; }
+    .page { max-width: 1100px; margin: 0 auto; padding: 20px; }
+    .header { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.7rem; line-height: 1.2; }
+    .subtitle { margin: 6px 0 0; color: var(--muted); max-width: 720px; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; background: #eef4ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 999px; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+    .notice { background: var(--warn-bg); border: 1px solid var(--warn-line); color: #9a3412; padding: 12px 14px; border-radius: 12px; font-size: 0.92rem; margin-bottom: 16px; }
+    .notice strong { color: #7c2d12; }
+    .grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+    .card h2 { margin: 0 0 10px; font-size: 1rem; }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .row-between { justify-content: space-between; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .control { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 0.9rem; }
+    .control label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+    .control input[type="checkbox"] { width: 16px; height: 16px; }
+    .control select, .control input[type="range"] { width: 100%; margin-top: 8px; }
+    .canvas-wrap { position: relative; border: 2px dashed #cbd5e1; border-radius: 12px; background: #fff; overflow: hidden; touch-action: none; }
+    canvas { display: block; width: 100%; height: 320px; cursor: crosshair; touch-action: none; }
+    .canvas-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: #64748b; pointer-events: none; font-size: 0.95rem; }
+    .canvas-hint.hidden { display: none; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    button, .btn { border: 1px solid transparent; border-radius: 10px; padding: 10px 14px; font-weight: 600; cursor: pointer; transition: 0.15s ease; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .primary { background: var(--primary); color: #fff; }
+    .primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .secondary { background: #fff; color: var(--text); border-color: var(--line); }
+    .secondary:hover:not(:disabled) { background: #f8fafc; }
+    .danger { background: #fff; color: var(--danger); border-color: #fecaca; }
+    .danger:hover:not(:disabled) { background: #fef2f2; }
+    .status { margin-top: 10px; font-size: 0.9rem; color: var(--muted); min-height: 1.4em; }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--danger); }
+    textarea { width: 100%; min-height: 140px; resize: vertical; padding: 12px; border-radius: 10px; border: 1px solid var(--line); line-height: 1.5; }
+    textarea:focus, input[type="text"]:focus, select:focus { outline: 2px solid #bfdbfe; border-color: #93c5fd; }
+    .meta { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; font-size: 0.85rem; color: var(--muted); }
+    .meta span { background: #f8fafc; border: 1px solid var(--line); padding: 4px 8px; border-radius: 999px; }
+    .dict-form { display: flex; gap: 8px; margin: 10px 0; }
+    .dict-form input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); }
+    .dict-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-height: 32px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: #eff6ff; color: #1e40af; border-radius: 999px; font-size: 0.85rem; }
+    .chip button { padding: 0; width: 20px; height: 20px; border-radius: 50%; background: transparent; color: #1e40af; border: none; font-size: 1rem; line-height: 1; }
+    .chip button:hover { background: #dbeafe; }
+    .small { font-size: 0.82rem; color: var(--muted); line-height: 1.45; }
+    .list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; }
+    .list li { margin: 4px 0; }
+    .footer { margin-top: 16px; font-size: 0.82rem; color: var(--muted); text-align: center; }
+    .consent { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+    .consent.show { display: flex; }
+    .consent-card { width: min(560px, 100%); background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); }
+    .consent-card h2 { margin: 0 0 10px; font-size: 1.2rem; }
+    .consent-card p, .consent-card li { color: #334155; font-size: 0.94rem; line-height: 1.5; }
+    .consent-card ul { padding-left: 18px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } canvas { height: 280px; } }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
-
-    <header class="bg-white border-b border-slate-200">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
-                <i data-lucide="pen-tool" class="w-4 h-4"></i>
-            </div>
-            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Prototipo Touch-to-Text</h1>
-        </div>
+<body>
+  <div class="page">
+    <header class="header">
+      <div>
+        <h1>Touch-to-Text</h1>
+        <p class="subtitle">Prototipo MVP para convertir escritura manual en texto digital. Diseñado para ser simple, funcional y honesto sobre sus límites.</p>
+      </div>
+      <div class="badge" id="engineBadge">Motor: Tesseract.js (OCR local en navegador)</div>
     </header>
 
-    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div class="notice">
+      <strong>Prototipo honesto:</strong> este demo procesa la escritura en tu navegador. Funciona mejor con <strong>letra de molde clara, grande y separada</strong>. La cursiva, el temblor fuerte o la mala iluminación/calidad del trazo pueden reducir la precisión. La primera conversión puede tardar porque descarga el modelo de idioma.
+    </div>
 
-    <main class="flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-5">
+    <div class="grid">
+      <section class="card">
+        <div class="row row-between" style="margin-bottom:10px;">
+          <h2>1. Escribe en el lienzo</h2>
+          <div class="muted" id="strokeMeta">0 trazos</div>
+        </div>
 
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="controls">
+          <div class="control">
+            <label for="langSelect"><strong>Idioma OCR</strong></label>
+            <select id="langSelect" aria-label="Idioma de reconocimiento">
+              <option value="spa">Español (spa)</option>
+              <option value="eng">Inglés (eng)</option>
+            </select>
+          </div>
+          <div class="control">
+            <label><input type="checkbox" id="smoothToggle" checked> Suavizado básico de trazo</label>
+            <div class="small">Reduce ruido leve promediando puntos. No es un filtro clínico.</div>
+          </div>
+          <div class="control">
+            <label><input type="checkbox" id="tremorToggle"> Simular temblor (demo)</label>
+            <div class="small">Añade ruido artificial para probar el suavizado.</div>
+          </div>
+          <div class="control">
+            <label for="thickness"><strong>Grosor del trazo</strong>: <span id="thicknessVal">6</span>px</label>
+            <input type="range" id="thickness" min="3" max="12" value="6">
+          </div>
+        </div>
 
-            <div class="px-3 py-2.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-2">
-                <span class="text-xs text-slate-500">
-                    <strong id="strokeCountDisplay" class="font-semibold text-slate-700">0</strong> trazos
-                </span>
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="canvas" width="1000" height="500" aria-label="Lienzo de escritura"></canvas>
+          <div class="canvas-hint" id="canvasHint">Escribe aquí con dedo, mouse o lápiz. Usa letra de molde clara para mejores resultados.</div>
+        </div>
 
-                <div class="flex items-center gap-1.5">
-                    <button type="button" id="undoBtn" disabled class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer">
-                        <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
-                        <span>Deshacer</span>
-                    </button>
-                    <button type="button" id="clearCanvasBtn" disabled class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer">
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        <span>Limpiar</span>
-                    </button>
-                </div>
-            </div>
+        <div class="toolbar">
+          <button class="primary" id="convertBtn">Convertir a texto</button>
+          <button class="secondary" id="undoBtn">Deshacer trazo</button>
+          <button class="danger" id="clearBtn">Limpiar</button>
+        </div>
+        <div class="status" id="status">Listo. Escribe y pulsa “Convertir a texto”.</div>
+      </section>
 
-            <div class="relative bg-white">
-                <div id="canvasPlaceholder" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center p-4 text-center transition-opacity duration-200">
-                    <p class="text-slate-400 text-sm font-medium">Escribe aquí con tu dedo, lápiz o ratón</p>
-                </div>
+      <aside class="card">
+        <h2>2. Texto reconocido</h2>
+        <p class="muted" style="margin-top:0;">Puedes editar el resultado antes de copiarlo o leerlo en voz alta.</p>
+        <textarea id="output" placeholder="El texto reconocido aparecerá aquí..." aria-label="Texto reconocido"></textarea>
+        <div class="meta">
+          <span id="latencyMeta">Latencia: —</span>
+          <span id="confidenceMeta">Confianza OCR: —</span>
+        </div>
+        <div class="toolbar" style="margin-top:0;">
+          <button class="secondary" id="copyBtn">Copiar</button>
+          <button class="secondary" id="speakBtn">Leer en voz alta</button>
+          <button class="secondary" id="clearTextBtn">Borrar texto</button>
+        </div>
+        <div class="status" id="assistStatus"></div>
 
-                <div id="canvasWrapper" class="w-full h-[300px] sm:h-[360px] bg-white">
-                    <canvas id="inkCanvas" class="w-full h-full block"></canvas>
-                </div>
-            </div>
+        <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;">
 
-            <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-200 flex items-center justify-end">
-                <button type="button" id="convertBtn" class="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none">
-                    <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <span>Convertir a Texto</span>
-                </button>
-            </div>
-        </section>
+        <h2>3. Diccionario local simple</h2>
+        <p class="small">Guarda palabras que usas seguido en este navegador. El prototipo puede sugerir la coincidencia más cercana después de convertir.</p>
+        <div class="dict-form">
+          <input type="text" id="dictInput" placeholder="Agregar palabra (ej: electrocardiograma)" aria-label="Nueva palabra de diccionario">
+          <button class="secondary" id="addDictBtn">Agregar</button>
+        </div>
+        <div class="small" id="suggestion"></div>
+        <div class="dict-list" id="dictList"></div>
+        <div class="toolbar">
+          <button class="danger" id="clearDictBtn">Vaciar diccionario</button>
+        </div>
+      </aside>
+    </div>
 
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-            <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
-                <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                    <i data-lucide="file-text" class="w-4 h-4 text-indigo-600"></i>
-                    <span>Texto Reconocido</span>
-                </h2>
+    <section class="card" style="margin-top:16px;">
+      <h2>Alcance y limitaciones</h2>
+      <ul class="list">
+        <li><strong>Incluye:</strong> captura táctil/mouse/lápiz, suavizado básico opcional, OCR local con Tesseract.js, edición, copiado, lectura por voz, diccionario local.</li>
+        <li><strong>No incluye:</strong> cuentas/login, cifrado AES, sincronización en nube, reconocimiento biométrico, precisión garantizada, Kalman clínico ni modo offline total sin caché previa.</li>
+        <li><strong>Privacidad:</strong> el reconocimiento se ejecuta en el navegador. El diccionario se guarda localmente en este navegador (localStorage). Los trazos se limpian del estado de la app al limpiar el lienzo o recargar la página.</li>
+      </ul>
+    </section>
 
-                <div id="loadingIndicator" class="hidden items-center gap-2 text-xs font-medium text-indigo-600">
-                    <svg class="animate-spin h-3.5 w-3.5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span id="loadingText">Reconociendo...</span>
-                </div>
-            </div>
+    <div class="footer">Touch-to-Text MVP · Prototipo de demostración · No usar como sistema de producción ni para datos sensibles.</div>
+  </div>
 
-            <div class="p-4 flex flex-col gap-3">
-                <textarea id="recognizedTextOutput" rows="4" placeholder="El texto convertido aparecerá aquí..." class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-slate-800 text-base leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"></textarea>
+  <div class="consent show" id="consentModal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="consent-card">
+      <h2 id="consentTitle">Aviso del prototipo</h2>
+      <p>Antes de usar la demo, ten en cuenta:</p>
+      <ul>
+        <li>El texto se reconoce en tu navegador usando OCR. La primera carga puede descargar datos del idioma.</li>
+        <li>Funciona mejor con letra de molde clara. Cursiva y temblor pueden fallar.</li>
+        <li>El diccionario se guarda localmente en este navegador. No uses datos sensibles en este prototipo.</li>
+        <li>No hay cifrado, cuentas ni garantías de precisión.</li>
+      </ul>
+      <div class="toolbar">
+        <button class="primary" id="acceptConsentBtn">Entendido, iniciar demo</button>
+      </div>
+    </div>
+  </div>
 
-                <div class="flex justify-end">
-                    <button type="button" id="copyTextBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer">
-                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                        <span>Copiar texto</span>
-                    </button>
-                </div>
-            </div>
-        </section>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script>
+    (() => {
+      'use strict';
 
-    </main>
+      const CONSENT_KEY = 'ttt_mvp_consent_v1';
+      const DICT_KEY = 'ttt_mvp_dict_v1';
 
-    <script>
-        lucide.createIcons();
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const wrap = document.getElementById('canvasWrap');
+      const hint = document.getElementById('canvasHint');
+      const statusEl = document.getElementById('status');
+      const assistStatusEl = document.getElementById('assistStatus');
+      const output = document.getElementById('output');
+      const strokeMeta = document.getElementById('strokeMeta');
+      const latencyMeta = document.getElementById('latencyMeta');
+      const confidenceMeta = document.getElementById('confidenceMeta');
+      const suggestionEl = document.getElementById('suggestion');
+      const dictList = document.getElementById('dictList');
 
-        const state = {
-            strokes: [],
-            currentStroke: null,
-            isDrawing: false,
-            inkColor: '#0F172A',
-            strokeWidth: 4,
-            isProcessing: false
-        };
+      const langSelect = document.getElementById('langSelect');
+      const smoothToggle = document.getElementById('smoothToggle');
+      const tremorToggle = document.getElementById('tremorToggle');
+      const thicknessInput = document.getElementById('thickness');
+      const thicknessVal = document.getElementById('thicknessVal');
 
-        const canvas = document.getElementById('inkCanvas');
-        const ctx = canvas.getContext('2d');
-        const canvasWrapper = document.getElementById('canvasWrapper');
-        const canvasPlaceholder = document.getElementById('canvasPlaceholder');
+      const convertBtn = document.getElementById('convertBtn');
+      const undoBtn = document.getElementById('undoBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const copyBtn = document.getElementById('copyBtn');
+      const speakBtn = document.getElementById('speakBtn');
+      const clearTextBtn = document.getElementById('clearTextBtn');
+      const addDictBtn = document.getElementById('addDictBtn');
+      const clearDictBtn = document.getElementById('clearDictBtn');
+      const dictInput = document.getElementById('dictInput');
 
-        const undoBtn = document.getElementById('undoBtn');
-        const clearCanvasBtn = document.getElementById('clearCanvasBtn');
-        const convertBtn = document.getElementById('convertBtn');
-        const strokeCountDisplay = document.getElementById('strokeCountDisplay');
+      const consentModal = document.getElementById('consentModal');
+      const acceptConsentBtn = document.getElementById('acceptConsentBtn');
 
-        const loadingIndicator = document.getElementById('loadingIndicator');
-        const loadingText = document.getElementById('loadingText');
-        const recognizedTextOutput = document.getElementById('recognizedTextOutput');
-        const copyTextBtn = document.getElementById('copyTextBtn');
+      let strokes = []; // each stroke: [{x,y,t}]
+      let currentStroke = null;
+      let drawing = false;
+      let busy = false;
+      let workers = {}; // lang -> worker
 
-        function resizeCanvas() {
-            const rect = canvasWrapper.getBoundingClientRect();
-            const dpr = window.devicePixelRatio || 1;
+      function setStatus(msg, type) {
+        statusEl.textContent = msg;
+        statusEl.className = 'status' + (type ? ' ' + type : '');
+      }
+      function setAssistStatus(msg, type) {
+        assistStatusEl.textContent = msg || '';
+        assistStatusEl.className = 'status' + (type ? ' ' + type : '');
+      }
 
-            canvas.width = Math.floor(rect.width * dpr);
-            canvas.height = Math.floor(rect.height * dpr);
+      function saveConsent() {
+        try { localStorage.setItem(CONSENT_KEY, '1'); } catch {}
+      }
+      function hasConsent() {
+        try { return localStorage.getItem(CONSENT_KEY) === '1'; } catch { return false; }
+      }
+      function loadDict() {
+        try {
+          const raw = localStorage.getItem(DICT_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr.filter(x => typeof x === 'string').slice(0, 200) : [];
+        } catch { return []; }
+      }
+      function saveDict(words) {
+        try { localStorage.setItem(DICT_KEY, JSON.stringify(words)); } catch {}
+      }
+      let dictionary = loadDict();
 
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            redrawAllStrokes();
+      function normalizeWord(w) {
+        return w.trim().replace(/\s+/g, ' ');
+      }
+      function renderDict() {
+        dictList.innerHTML = '';
+        if (!dictionary.length) {
+          dictList.innerHTML = '<span class="small">No hay palabras guardadas.</span>';
+          return;
         }
-
-        function redrawAllStrokes() {
-            const rect = canvasWrapper.getBoundingClientRect();
-            ctx.clearRect(0, 0, rect.width, rect.height);
-
-            for (const stroke of state.strokes) {
-                renderStroke(ctx, stroke);
-            }
-            if (state.currentStroke) {
-                renderStroke(ctx, state.currentStroke);
-            }
-            updateUI();
-        }
-
-        function renderStroke(targetCtx, stroke) {
-            const pts = stroke.points;
-            if (!pts || pts.length === 0) return;
-
-            targetCtx.save();
-            targetCtx.strokeStyle = stroke.color;
-            targetCtx.fillStyle = stroke.color;
-            targetCtx.lineCap = 'round';
-            targetCtx.lineJoin = 'round';
-
-            if (pts.length === 1) {
-                targetCtx.beginPath();
-                targetCtx.arc(pts[0].x, pts[0].y, stroke.width / 2, 0, Math.PI * 2);
-                targetCtx.fill();
-                targetCtx.restore();
-                return;
-            }
-
-            targetCtx.lineWidth = stroke.width;
-            targetCtx.beginPath();
-            targetCtx.moveTo(pts[0].x, pts[0].y);
-
-            for (let i = 1; i < pts.length - 1; i++) {
-                const midX = (pts[i].x + pts[i + 1].x) / 2;
-                const midY = (pts[i].y + pts[i + 1].y) / 2;
-                targetCtx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
-            }
-
-            const last = pts[pts.length - 1];
-            targetCtx.lineTo(last.x, last.y);
-            targetCtx.stroke();
-            targetCtx.restore();
-        }
-
-        function getPointerCoords(e) {
-            const rect = canvas.getBoundingClientRect();
-            return {
-                x: e.clientX - rect.left,
-                y: e.clientY - rect.top
-            };
-        }
-
-        canvas.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 && e.pointerType === 'mouse') return;
-            e.preventDefault();
-            canvas.setPointerCapture(e.pointerId);
-
-            state.isDrawing = true;
-            state.currentStroke = {
-                color: state.inkColor,
-                width: state.strokeWidth,
-                points: [getPointerCoords(e)]
-            };
-            redrawAllStrokes();
+        dictionary.forEach((word, idx) => {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          const text = document.createElement('span');
+          text.textContent = word;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = 'Eliminar palabra';
+          btn.setAttribute('aria-label', 'Eliminar ' + word);
+          btn.textContent = '×';
+          btn.addEventListener('click', () => {
+            dictionary.splice(idx, 1);
+            saveDict(dictionary);
+            renderDict();
+          });
+          chip.append(text, btn);
+          dictList.appendChild(chip);
         });
+      }
 
-        canvas.addEventListener('pointermove', (e) => {
-            if (!state.isDrawing || !state.currentStroke) return;
-            e.preventDefault();
-
-            const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-            for (const ev of events) {
-                state.currentStroke.points.push(getPointerCoords(ev));
-            }
-            redrawAllStrokes();
-        });
-
-        function finishStroke(e) {
-            if (!state.isDrawing) return;
-            if (e && canvas.hasPointerCapture(e.pointerId)) {
-                canvas.releasePointerCapture(e.pointerId);
-            }
-
-            state.isDrawing = false;
-            if (state.currentStroke && state.currentStroke.points.length > 0) {
-                state.strokes.push(state.currentStroke);
-            }
-            state.currentStroke = null;
-            redrawAllStrokes();
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const src = e.touches && e.touches[0] ? e.touches[0] : e;
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let x = (src.clientX - rect.left) * scaleX;
+        let y = (src.clientY - rect.top) * scaleY;
+        if (tremorToggle.checked) {
+          // Demo-only artificial tremor to test smoothing.
+          x += (Math.random() - 0.5) * 6;
+          y += (Math.random() - 0.5) * 6;
         }
+        return { x, y, t: Date.now() };
+      }
 
-        canvas.addEventListener('pointerup', finishStroke);
-        canvas.addEventListener('pointercancel', finishStroke);
-
-        function updateUI() {
-            const hasStrokes = state.strokes.length > 0;
-            canvasPlaceholder.style.opacity = hasStrokes || state.isDrawing ? '0' : '1';
-            undoBtn.disabled = !hasStrokes;
-            clearCanvasBtn.disabled = !hasStrokes;
-            strokeCountDisplay.textContent = state.strokes.length;
+      function smoothPoints(points) {
+        if (!smoothToggle.checked || points.length < 3) return points;
+        const out = [points[0]];
+        for (let i = 1; i < points.length - 1; i++) {
+          const p0 = points[i - 1], p1 = points[i], p2 = points[i + 1];
+          out.push({
+            x: (p0.x + p1.x * 2 + p2.x) / 4,
+            y: (p0.y + p1.y * 2 + p2.y) / 4,
+            t: p1.t
+          });
         }
+        out.push(points[points.length - 1]);
+        return out;
+      }
 
-        undoBtn.addEventListener('click', () => {
-            if (state.strokes.length === 0) return;
-            state.strokes.pop();
-            redrawAllStrokes();
-        });
-
-        clearCanvasBtn.addEventListener('click', () => {
-            state.strokes = [];
-            state.currentStroke = null;
-            redrawAllStrokes();
-        });
-
-        function getPreparedOCRCanvas() {
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-
-            for (const stroke of state.strokes) {
-                for (const pt of stroke.points) {
-                    if (pt.x < minX) minX = pt.x;
-                    if (pt.y < minY) minY = pt.y;
-                    if (pt.x > maxX) maxX = pt.x;
-                    if (pt.y > maxY) maxY = pt.y;
-                }
-            }
-
-            const pad = 32;
-            const cropX = Math.max(0, minX - pad);
-            const cropY = Math.max(0, minY - pad);
-            const cropW = Math.max(40, (maxX - minX) + pad * 2);
-            const cropH = Math.max(40, (maxY - minY) + pad * 2);
-
-            const scale = 2;
-            const offCanvas = document.createElement('canvas');
-            offCanvas.width = Math.ceil(cropW * scale);
-            offCanvas.height = Math.ceil(cropH * scale);
-
-            const offCtx = offCanvas.getContext('2d');
-            offCtx.fillStyle = '#FFFFFF';
-            offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
-
-            offCtx.save();
-            offCtx.scale(scale, scale);
-            offCtx.translate(-cropX, -cropY);
-
-            for (const stroke of state.strokes) {
-                renderStroke(offCtx, {
-                    ...stroke,
-                    color: '#000000',
-                    width: Math.max(stroke.width, 5)
-                });
-            }
-
-            offCtx.restore();
-            return offCanvas;
+      function redraw() {
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = Number(thicknessInput.value);
+        const all = currentStroke ? strokes.concat([currentStroke]) : strokes;
+        for (const stroke of all) {
+          const pts = smoothPoints(stroke);
+          if (!pts.length) continue;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
         }
+        ctx.restore();
+        strokeMeta.textContent = strokes.length + (strokes.length === 1 ? ' trazo' : ' trazos');
+        hint.classList.toggle('hidden', strokes.length > 0 || !!currentStroke);
+        undoBtn.disabled = strokes.length === 0 || busy;
+        clearBtn.disabled = (strokes.length === 0 && !currentStroke) || busy;
+      }
 
-        async function convertInkToText() {
-            if (state.strokes.length === 0) {
-                showToast('Escribe algo en el lienzo primero.', 'warning');
-                return;
-            }
-            if (state.isProcessing) return;
-
-            if (typeof Tesseract === 'undefined') {
-                showToast('No se pudo cargar Tesseract.js. Revisa tu conexión.', 'error');
-                return;
-            }
-
-            state.isProcessing = true;
-            convertBtn.disabled = true;
-            loadingText.textContent = 'Reconociendo...';
-            loadingIndicator.classList.remove('hidden');
-            loadingIndicator.classList.add('flex');
-
-            try {
-                const ocrCanvas = getPreparedOCRCanvas();
-
-                const { data } = await Tesseract.recognize(ocrCanvas, 'spa', {
-                    logger: (m) => {
-                        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                            loadingText.textContent = `Reconociendo ${Math.round(m.progress * 100)}%...`;
-                        }
-                    }
-                });
-
-                const cleanedText = (data?.text || '')
-                    .replace(/\s+/g, ' ')
-                    .trim();
-
-                if (!cleanedText) {
-                    showToast('No se detectó texto legible. Intenta escribir en letra más clara.', 'warning');
-                } else {
-                    recognizedTextOutput.value = cleanedText;
-                    showToast('Texto reconocido con éxito', 'success');
-                }
-            } catch (error) {
-                showToast('Error al procesar la escritura. Inténtalo de nuevo.', 'error');
-            } finally {
-                state.isProcessing = false;
-                convertBtn.disabled = false;
-                loadingIndicator.classList.add('hidden');
-                loadingIndicator.classList.remove('flex');
-            }
+      function pointerDown(e) {
+        if (busy) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        drawing = true;
+        canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+        currentStroke = [getPos(e)];
+        redraw();
+        e.preventDefault();
+      }
+      function pointerMove(e) {
+        if (!drawing || !currentStroke) return;
+        const p = getPos(e);
+        const last = currentStroke[currentStroke.length - 1];
+        const dx = p.x - last.x;
+        const dy = p.y - last.y;
+        if (dx * dx + dy * dy >= 2) {
+          currentStroke.push(p);
+          redraw();
         }
+        e.preventDefault();
+      }
+      function endStroke(e) {
+        if (!drawing) return;
+        drawing = false;
+        if (currentStroke && currentStroke.length > 1) {
+          strokes.push(currentStroke);
+        }
+        currentStroke = null;
+        redraw();
+        e && e.preventDefault();
+      }
 
-        convertBtn.addEventListener('click', convertInkToText);
+      canvas.addEventListener('pointerdown', pointerDown);
+      canvas.addEventListener('pointermove', pointerMove);
+      canvas.addEventListener('pointerup', endStroke);
+      canvas.addEventListener('pointercancel', endStroke);
+      canvas.addEventListener('pointerleave', (e) => { if (drawing) endStroke(e); });
 
-        copyTextBtn.addEventListener('click', () => {
-            const text = recognizedTextOutput.value;
-            if (!text.trim()) {
-                showToast('No hay texto para copiar.', 'warning');
-                return;
+      thicknessInput.addEventListener('input', () => {
+        thicknessVal.textContent = thicknessInput.value;
+        redraw();
+      });
+      smoothToggle.addEventListener('change', redraw);
+      tremorToggle.addEventListener('change', () => {
+        setStatus(tremorToggle.checked ? 'Temblor simulado activo (solo demo).' : 'Temblor simulado desactivado.', '');
+      });
+
+      undoBtn.addEventListener('click', () => {
+        if (busy || !strokes.length) return;
+        strokes.pop();
+        redraw();
+        setStatus('Último trazo deshecho.', '');
+      });
+      clearBtn.addEventListener('click', () => {
+        if (busy) return;
+        strokes = [];
+        currentStroke = null;
+        redraw();
+        setStatus('Lienzo limpio. Los trazos del estado de la app fueron descartados.', '');
+      });
+      clearTextBtn.addEventListener('click', () => { output.value = ''; setAssistStatus('Texto borrado.'); });
+
+      // Render strokes to a high-contrast image for OCR.
+      function getImageForOCR() {
+        const margin = 30;
+        const all = strokes;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const s of all) for (const p of s) {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        }
+        if (!isFinite(minX)) return null;
+        minX = Math.max(0, Math.floor(minX - margin));
+        minY = Math.max(0, Math.floor(minY - margin));
+        maxX = Math.min(canvas.width, Math.ceil(maxX + margin));
+        maxY = Math.min(canvas.height, Math.ceil(maxY + margin));
+        const w = Math.max(1, maxX - minX);
+        const h = Math.max(1, maxY - minY);
+        const scale = Math.max(2, Math.min(4, 1200 / Math.max(w, h)));
+        const out = document.createElement('canvas');
+        out.width = Math.ceil(w * scale);
+        out.height = Math.ceil(h * scale);
+        const octx = out.getContext('2d');
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, out.width, out.height);
+        octx.lineCap = 'round';
+        octx.lineJoin = 'round';
+        octx.strokeStyle = '#000000';
+        octx.lineWidth = Math.max(8, Number(thicknessInput.value) * scale * 1.2);
+        for (const stroke of all) {
+          const pts = smoothPoints(stroke);
+          if (pts.length < 2) continue;
+          octx.beginPath();
+          octx.moveTo((pts[0].x - minX) * scale, (pts[0].y - minY) * scale);
+          for (let i = 1; i < pts.length; i++) octx.lineTo((pts[i].x - minX) * scale, (pts[i].y - minY) * scale);
+          octx.stroke();
+        }
+        return out;
+      }
+
+      async function getWorker(lang) {
+        if (workers[lang]) return workers[lang];
+        if (typeof Tesseract === 'undefined') throw new Error('Tesseract.js no está disponible. Revisa tu conexión para la primera carga.');
+        setStatus('Cargando modelo OCR para ' + lang + '... (primera vez puede tardar)', '');
+        const worker = await Tesseract.createWorker(lang, 1, {
+          logger: m => {
+            if (m && m.status) {
+              const pct = m.progress != null ? ' (' + Math.round(m.progress * 100) + '%)' : '';
+              setStatus('OCR: ' + m.status + pct, '');
             }
-            recognizedTextOutput.select();
-            recognizedTextOutput.setSelectionRange(0, 99999);
-            try {
-                document.execCommand('copy');
-                showToast('Texto copiado al portapapeles', 'success');
-            } catch (err) {
-                showToast('No se pudo copiar el texto.', 'error');
-            }
-            window.getSelection().removeAllRanges();
+          }
         });
+        workers[lang] = worker;
+        return worker;
+      }
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
+      function normalizeForMatch(s) {
+        return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ\s]/gi, ' ').trim();
+      }
+      function levenshtein(a, b) {
+        if (a === b) return 0;
+        if (!a.length) return b.length;
+        if (!b.length) return a.length;
+        const v0 = Array(b.length + 1).fill(0);
+        const v1 = Array(b.length + 1).fill(0);
+        for (let i = 0; i <= b.length; i++) v0[i] = i;
+        for (let i = 0; i < a.length; i++) {
+          v1[0] = i + 1;
+          for (let j = 0; j < b.length; j++) {
+            const cost = a[i] === b[j] ? 0 : 1;
+            v1[j + 1] = Math.min(v1[j] + 1, v0[j + 1] + 1, v0[j] + cost);
+          }
+          for (let j = 0; j <= b.length; j++) v0[j] = v1[j];
+        }
+        return v1[b.length];
+      }
+      function findSuggestion(text) {
+        const tokens = normalizeForMatch(text).split(/\s+/).filter(Boolean);
+        if (!tokens.length || !dictionary.length) return null;
+        let best = null;
+        for (const token of tokens) {
+          if (token.length < 3) continue;
+          for (const word of dictionary) {
+            const nw = normalizeForMatch(word);
+            if (!nw) continue;
+            if (nw === token) return null; // already correct
+            const dist = levenshtein(token, nw);
+            const threshold = Math.max(1, Math.floor(nw.length * 0.34));
+            if (dist <= threshold) {
+              const score = dist / Math.max(token.length, nw.length);
+              if (!best || score < best.score) best = { from: token, to: word, score };
+            }
+          }
+        }
+        return best;
+      }
+      function applySuggestion(text, sug) {
+        if (!sug) return text;
+        const re = new RegExp('\\b' + sug.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+        return text.replace(re, sug.to);
+      }
 
-            const styles = {
-                success: 'bg-emerald-900 text-white border-emerald-700',
-                error: 'bg-rose-900 text-white border-rose-700',
-                warning: 'bg-amber-900 text-white border-amber-700',
-                info: 'bg-slate-900 text-white border-slate-700'
-            };
-
-            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-md text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
-            toast.textContent = message;
-
-            container.appendChild(toast);
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
+      async function convert() {
+        if (busy) return;
+        if (!strokes.length) { setStatus('Escribe algo en el lienzo antes de convertir.', 'err'); return; }
+        const img = getImageForOCR();
+        if (!img) { setStatus('No se pudo generar la imagen para OCR.', 'err'); return; }
+        busy = true;
+        convertBtn.disabled = true;
+        undoBtn.disabled = true;
+        clearBtn.disabled = true;
+        const t0 = performance.now();
+        try {
+          const lang = langSelect.value;
+          const worker = await getWorker(lang);
+          setStatus('Reconociendo texto...', '');
+          const result = await worker.recognize(img);
+          const raw = (result && result.data && result.data.text ? result.data.text : '').trim();
+          const confidence = result && result.data && typeof result.data.confidence === 'number' ? result.data.confidence : null;
+          const cleaned = raw.replace(/[|_]{2,}/g, ' ').replace(/\s+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+          let finalText = cleaned;
+          const sug = findSuggestion(cleaned);
+          suggestionEl.textContent = '';
+          if (sug) {
+            suggestionEl.innerHTML = '';
+            const span = document.createElement('span');
+            span.textContent = 'Sugerencia del diccionario: "' + sug.from + '" → "' + sug.to + '" ';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'secondary';
+            btn.style.padding = '2px 8px';
+            btn.style.fontSize = '0.8rem';
+            btn.textContent = 'Aplicar';
+            btn.addEventListener('click', () => {
+              output.value = applySuggestion(output.value, sug);
+              suggestionEl.textContent = 'Sugerencia aplicada. Puedes seguir editando el texto.';
             });
-
-            setTimeout(() => {
-                toast.classList.add('translate-y-2', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 2500);
+            suggestionEl.append(span, btn);
+          }
+          if (!cleaned) {
+            setStatus('No se detectó texto claro. Intenta con letra de molde más grande y separada.', 'err');
+          } else {
+            output.value = (output.value.trim() ? output.value.trimEnd() + '\n' + finalText : finalText);
+            setStatus('Conversión completada. Revisa y edita el texto si hace falta.', 'ok');
+          }
+          const ms = Math.round(performance.now() - t0);
+          latencyMeta.textContent = 'Latencia: ' + ms + ' ms';
+          confidenceMeta.textContent = 'Confianza OCR: ' + (confidence == null ? '—' : Math.round(confidence) + '%');
+        } catch (err) {
+          console.error(err);
+          setStatus('Error al convertir: ' + (err && err.message ? err.message : 'desconocido'), 'err');
+        } finally {
+          busy = false;
+          convertBtn.disabled = false;
+          redraw();
         }
+      }
+      convertBtn.addEventListener('click', convert);
 
-        window.addEventListener('resize', resizeCanvas);
-        window.addEventListener('load', resizeCanvas);
-    </script>
+      copyBtn.addEventListener('click', async () => {
+        const text = output.value;
+        if (!text.trim()) { setAssistStatus('No hay texto para copiar.', 'err'); return; }
+        try {
+          await navigator.clipboard.writeText(text);
+          setAssistStatus('Texto copiado al portapapeles.', 'ok');
+        } catch {
+          output.select();
+          document.execCommand('copy');
+          setAssistStatus('Texto copiado (método alternativo).', 'ok');
+        }
+      });
+
+      speakBtn.addEventListener('click', () => {
+        const text = output.value.trim();
+        if (!text) { setAssistStatus('No hay texto para leer.', 'err'); return; }
+        if (!('speechSynthesis' in window)) { setAssistStatus('Tu navegador no soporta lectura por voz.', 'err'); return; }
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = langSelect.value === 'eng' ? 'en-US' : 'es-ES';
+        u.onend = () => setAssistStatus('Lectura finalizada.', 'ok');
+        u.onerror = () => setAssistStatus('No se pudo leer el texto en este navegador.', 'err');
+        window.speechSynthesis.speak(u);
+        setAssistStatus('Leyendo texto...', '');
+      });
+
+      addDictBtn.addEventListener('click', () => {
+        const word = normalizeWord(dictInput.value);
+        if (!word) return;
+        const exists = dictionary.some(w => normalizeForMatch(w) === normalizeForMatch(word));
+        if (exists) { setAssistStatus('Esa palabra ya está en el diccionario.', 'err'); return; }
+        dictionary.unshift(word);
+        dictionary = dictionary.slice(0, 200);
+        saveDict(dictionary);
+        dictInput.value = '';
+        renderDict();
+        setAssistStatus('Palabra agregada al diccionario local.', 'ok');
+      });
+      dictInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addDictBtn.click(); } });
+      clearDictBtn.addEventListener('click', () => {
+        dictionary = [];
+        saveDict(dictionary);
+        renderDict();
+        suggestionEl.textContent = '';
+        setAssistStatus('Diccionario local vaciado.', 'ok');
+      });
+
+      acceptConsentBtn.addEventListener('click', () => {
+        saveConsent();
+        consentModal.classList.remove('show');
+      });
+
+      // Init
+      if (hasConsent()) consentModal.classList.remove('show');
+      renderDict();
+      redraw();
+      window.addEventListener('beforeunload', () => {
+        // Best-effort cleanup of workers; browser handles memory on unload.
+        for (const k of Object.keys(workers)) {
+          try { workers[k].terminate(); } catch {}
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
