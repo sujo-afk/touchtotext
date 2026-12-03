@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Touch-to-Text | Prototipo MVP</title>
+  <title>Touch-to-Text</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -78,6 +78,17 @@
     .consent-card h2 { margin: 0 0 10px; font-size: 1.2rem; }
     .consent-card p, .consent-card li { color: #334155; font-size: 0.94rem; line-height: 1.5; }
     .consent-card ul { padding-left: 18px; }
+    .mic-btn.listening { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .mic-btn.listening:hover:not(:disabled) { background: #b91c1c; }
+    .mic-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
+    .mic-overlay.show { display: flex; }
+    .mic-card { width: min(420px, 100%); background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); text-align: center; }
+    .mic-icon { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 2rem; position: relative; }
+    .mic-icon::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid #fca5a5; animation: micPulse 1.4s ease-out infinite; }
+    @keyframes micPulse { 0% { transform: scale(0.95); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+    .mic-card h2 { margin: 0 0 6px; font-size: 1.25rem; }
+    .mic-card p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .mic-live { margin-top: 14px; min-height: 48px; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-size: 0.95rem; text-align: left; white-space: pre-wrap; }
     @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } canvas { height: 280px; } }
   </style>
 </head>
@@ -86,14 +97,8 @@
     <header class="header">
       <div>
         <h1>Touch-to-Text</h1>
-        <p class="subtitle">Prototipo MVP para convertir escritura manual en texto digital. Diseñado para ser simple, funcional y honesto sobre sus límites.</p>
       </div>
-      <div class="badge" id="engineBadge">Motor: Tesseract.js (OCR local en navegador)</div>
     </header>
-
-    <div class="notice">
-      <strong>Prototipo honesto:</strong> este demo procesa la escritura en tu navegador. Funciona mejor con <strong>letra de molde clara, grande y separada</strong>. La cursiva, el temblor fuerte o la mala iluminación/calidad del trazo pueden reducir la precisión. La primera conversión puede tardar porque descarga el modelo de idioma.
-    </div>
 
     <div class="grid">
       <section class="card">
@@ -114,9 +119,6 @@
             <label><input type="checkbox" id="smoothToggle" checked> Suavizado básico de trazo</label>
             <div class="small">Reduce ruido leve promediando puntos. No es un filtro clínico.</div>
           </div>
-          <div class="control">
-            <label><input type="checkbox" id="tremorToggle"> Simular temblor (demo)</label>
-            <div class="small">Añade ruido artificial para probar el suavizado.</div>
           </div>
           <div class="control">
             <label for="thickness"><strong>Grosor del trazo</strong>: <span id="thicknessVal">6</span>px</label>
@@ -146,6 +148,7 @@
           <span id="confidenceMeta">Confianza OCR: —</span>
         </div>
         <div class="toolbar" style="margin-top:0;">
+          <button class="secondary mic-btn" id="micBtn" aria-label="Dictar por voz">🎤 Dictar</button>
           <button class="secondary" id="copyBtn">Copiar</button>
           <button class="secondary" id="speakBtn">Leer en voz alta</button>
           <button class="secondary" id="clearTextBtn">Borrar texto</button>
@@ -155,7 +158,7 @@
         <hr style="border:none;border-top:1px solid var(--line);margin:16px 0;">
 
         <h2>3. Diccionario local simple</h2>
-        <p class="small">Guarda palabras que usas seguido en este navegador. El prototipo puede sugerir la coincidencia más cercana después de convertir.</p>
+        <p class="small">Guarda palabras que usas seguido en este navegador.</p>
         <div class="dict-form">
           <input type="text" id="dictInput" placeholder="Agregar palabra (ej: electrocardiograma)" aria-label="Nueva palabra de diccionario">
           <button class="secondary" id="addDictBtn">Agregar</button>
@@ -168,15 +171,6 @@
       </aside>
     </div>
 
-    <section class="card" style="margin-top:16px;">
-      <h2>Alcance y limitaciones</h2>
-      <ul class="list">
-        <li><strong>Incluye:</strong> captura táctil/mouse/lápiz, suavizado básico opcional, OCR local con Tesseract.js, edición, copiado, lectura por voz, diccionario local.</li>
-        <li><strong>No incluye:</strong> cuentas/login, cifrado AES, sincronización en nube, reconocimiento biométrico, precisión garantizada, Kalman clínico ni modo offline total sin caché previa.</li>
-        <li><strong>Privacidad:</strong> el reconocimiento se ejecuta en el navegador. El diccionario se guarda localmente en este navegador (localStorage). Los trazos se limpian del estado de la app al limpiar el lienzo o recargar la página.</li>
-      </ul>
-    </section>
-
     <div class="footer">Touch-to-Text MVP · Prototipo de demostración · No usar como sistema de producción ni para datos sensibles.</div>
   </div>
 
@@ -186,12 +180,23 @@
       <p>Antes de usar la demo, ten en cuenta:</p>
       <ul>
         <li>El texto se reconoce en tu navegador usando OCR. La primera carga puede descargar datos del idioma.</li>
-        <li>Funciona mejor con letra de molde clara. Cursiva y temblor pueden fallar.</li>
+        <li>Funciona mejor con letra de molde clara.</li>
         <li>El diccionario se guarda localmente en este navegador. No uses datos sensibles en este prototipo.</li>
-        <li>No hay cifrado, cuentas ni garantías de precisión.</li>
       </ul>
       <div class="toolbar">
         <button class="primary" id="acceptConsentBtn">Entendido, iniciar demo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mic-overlay" id="micOverlay" role="dialog" aria-modal="true" aria-labelledby="micTitle" aria-hidden="true">
+    <div class="mic-card">
+      <div class="mic-icon" aria-hidden="true">🎤</div>
+      <h2 id="micTitle">Escuchando...</h2>
+      <p id="micHint">Habla ahora. Lo que digas se agregará al texto.</p>
+      <div class="mic-live" id="micLiveText">&nbsp;</div>
+      <div class="toolbar" style="justify-content:center;margin-top:14px;">
+        <button class="danger" id="micStopBtn" type="button">Detener</button>
       </div>
     </div>
   </div>
@@ -219,13 +224,13 @@
 
       const langSelect = document.getElementById('langSelect');
       const smoothToggle = document.getElementById('smoothToggle');
-      const tremorToggle = document.getElementById('tremorToggle');
       const thicknessInput = document.getElementById('thickness');
       const thicknessVal = document.getElementById('thicknessVal');
 
       const convertBtn = document.getElementById('convertBtn');
       const undoBtn = document.getElementById('undoBtn');
       const clearBtn = document.getElementById('clearBtn');
+      const micBtn = document.getElementById('micBtn');
       const copyBtn = document.getElementById('copyBtn');
       const speakBtn = document.getElementById('speakBtn');
       const clearTextBtn = document.getElementById('clearTextBtn');
@@ -235,6 +240,10 @@
 
       const consentModal = document.getElementById('consentModal');
       const acceptConsentBtn = document.getElementById('acceptConsentBtn');
+      const micOverlay = document.getElementById('micOverlay');
+      const micStopBtn = document.getElementById('micStopBtn');
+      const micLiveText = document.getElementById('micLiveText');
+      const micHint = document.getElementById('micHint');
 
       let strokes = []; // each stroke: [{x,y,t}]
       let currentStroke = null;
@@ -305,11 +314,6 @@
         const scaleY = canvas.height / rect.height;
         let x = (src.clientX - rect.left) * scaleX;
         let y = (src.clientY - rect.top) * scaleY;
-        if (tremorToggle.checked) {
-          // Demo-only artificial tremor to test smoothing.
-          x += (Math.random() - 0.5) * 6;
-          y += (Math.random() - 0.5) * 6;
-        }
         return { x, y, t: Date.now() };
       }
 
@@ -395,9 +399,6 @@
         redraw();
       });
       smoothToggle.addEventListener('change', redraw);
-      tremorToggle.addEventListener('change', () => {
-        setStatus(tremorToggle.checked ? 'Temblor simulado activo (solo demo).' : 'Temblor simulado desactivado.', '');
-      });
 
       undoBtn.addEventListener('click', () => {
         if (busy || !strokes.length) return;
@@ -599,6 +600,106 @@
         setAssistStatus('Leyendo texto...', '');
       });
 
+      // --- Dictado por voz ---
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let listening = false;
+      let micFinalText = '';
+
+      function setMicUI(active, liveText) {
+        listening = active;
+        micBtn.classList.toggle('listening', active);
+        micBtn.textContent = active ? '⏹ Detener' : '🎤 Dictar';
+        micOverlay.classList.toggle('show', active);
+        micOverlay.setAttribute('aria-hidden', active ? 'false' : 'true');
+        micLiveText.textContent = liveText || '\u00A0';
+      }
+
+      function appendRecognizedText(text) {
+        const clean = (text || '').trim();
+        if (!clean) return;
+        output.value = output.value.trim() ? output.value.trimEnd() + '\n' + clean : clean;
+        output.focus();
+        output.selectionStart = output.selectionEnd = output.value.length;
+      }
+
+      function stopMic() {
+        if (recognition && listening) {
+          try { recognition.stop(); } catch {}
+        }
+      }
+
+      if (!SpeechRecognition) {
+        micBtn.disabled = true;
+        micBtn.title = 'Tu navegador no soporta dictado por voz';
+      } else {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+          micFinalText = '';
+          setMicUI(true, '');
+          setAssistStatus('Escuchando...', '');
+        };
+
+        recognition.onresult = (event) => {
+          let interim = '';
+          let finalChunk = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            const transcript = res[0] ? res[0].transcript : '';
+            if (res.isFinal) finalChunk += transcript;
+            else interim += transcript;
+          }
+          if (finalChunk) micFinalText += finalChunk;
+          micLiveText.textContent = (micFinalText + interim).trim() || '\u00A0';
+        };
+
+        recognition.onerror = (event) => {
+          const err = event && event.error ? event.error : 'unknown';
+          let msg = 'No se pudo usar el micrófono.';
+          if (err === 'not-allowed' || err === 'service-not-allowed') msg = 'Permiso de micrófono denegado.';
+          else if (err === 'no-speech') msg = 'No se detectó voz. Intenta de nuevo.';
+          else if (err === 'audio-capture') msg = 'No se encontró micrófono.';
+          else if (err === 'network') msg = 'Error de red en el reconocimiento de voz.';
+          setAssistStatus(msg, 'err');
+          micHint.textContent = msg;
+        };
+
+        recognition.onend = () => {
+          const text = micFinalText.trim();
+          setMicUI(false);
+          micHint.textContent = 'Habla ahora. Lo que digas se agregará al texto.';
+          if (text) {
+            appendRecognizedText(text);
+            setAssistStatus('Texto de voz agregado.', 'ok');
+          } else if (!assistStatusEl.classList.contains('err')) {
+            setAssistStatus('No se capturó texto de voz.', '');
+          }
+        };
+
+        micBtn.addEventListener('click', () => {
+          if (listening) { stopMic(); return; }
+          try {
+            window.speechSynthesis && window.speechSynthesis.cancel();
+            recognition.lang = langSelect.value === 'eng' ? 'en-US' : 'es-ES';
+            micHint.textContent = 'Habla ahora. Lo que digas se agregará al texto.';
+            recognition.start();
+          } catch (e) {
+            console.error(e);
+            setAssistStatus('No se pudo iniciar el dictado por voz.', 'err');
+          }
+        });
+
+        micStopBtn.addEventListener('click', stopMic);
+        micOverlay.addEventListener('click', (e) => { if (e.target === micOverlay) stopMic(); });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && listening) stopMic();
+        });
+      }
+
       addDictBtn.addEventListener('click', () => {
         const word = normalizeWord(dictInput.value);
         if (!word) return;
@@ -639,3 +740,5 @@
   </script>
 </body>
 </html>
+
+
